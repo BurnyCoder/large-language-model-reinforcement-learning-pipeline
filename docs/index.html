@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM RL pipeline on an 8 GB GPU: interactive results</title>
+<!-- Plotly.js v4 from the official CDN: https://plotly.com/javascript/getting-started/ -->
+<script src="https://cdn.plot.ly/plotly-4.1.1.min.js" charset="utf-8"></script>
+<style>
+  /* Palette: validated categorical slots (blue = SFT, orange = GRPO, aqua = third series). */
+  :root { color-scheme: light; --surface:#ffffff; --plane:#f9f9f9; --ink:#191919; --ink2:#666666;
+          --grid:#e7e7e7; --axis:#c2c2c2; --blue:#257de0; --orange:#f47230; --aqua:#00b894;
+          --good:#006c10; --bad:#dc3c3d; --ring:rgba(11,11,11,0.10); }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; --surface:#191919; --plane:#0b0b0b; --ink:#efefef; --ink2:#9c9c9c;
+            --grid:#303030; --axis:#474747; --blue:#338ced; --orange:#e76624; --aqua:#00a888;
+            --good:#53c556; --bad:#eb6263; --ring:rgba(255,255,255,0.10); }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--plane); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:1.9rem; margin:0 0 4px; } h2 { margin:40px 0 8px; font-size:1.3rem; }
+  .sub { color:var(--ink2); margin:0 0 16px; }
+  .card { background:var(--surface); border:1px solid var(--ring); border-radius:12px; padding:16px; margin:12px 0; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+  .tile .v { font-size:1.8rem; font-weight:700; } .tile .k { color:var(--ink2); font-size:.9rem; }
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:12px; } @media (max-width:800px) { .cols { grid-template-columns:1fr; } }
+  .works li::marker { content:"✓  "; color:var(--good); } .fails li::marker { content:"✗  "; color:var(--bad); }
+  .chart { height:340px; } .chart.small { height:260px; }
+  pre { white-space:pre-wrap; word-break:break-word; background:var(--plane); border:1px solid var(--ring); border-radius:8px; padding:12px; font-size:.85rem; max-height:320px; overflow:auto; }
+  table { border-collapse:collapse; width:100%; font-size:.9rem; } th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--grid); vertical-align:top; }
+  th { color:var(--ink2); font-weight:600; } td.num { font-variant-numeric:tabular-nums; }
+  select { font:inherit; padding:4px 8px; } a { color:var(--blue); } .note { color:var(--ink2); font-size:.9rem; }
+  img { max-width:100%; border-radius:8px; border:1px solid var(--ring); }
+</style>
+</head>
+<body>
+<main>
+  <h1>LLM post-training pipeline on one 8 GB laptop GPU</h1>
+  <p class="sub">Supervised fine-tuning (SFT), reward modeling, DPO and GRPO with
+    <a href="https://github.com/huggingface/trl">Hugging Face TRL</a>. All charts below are drawn from the
+    training logs committed in the <a href="https://github.com/BurnyCoder/large-language-model-reinforcement-learning-pipeline">GitHub repository</a>
+    (<code>python -m analysis.regenerate</code> rebuilds the data). Hover any chart for exact values; drag to zoom; double-click to reset.</p>
+
+  <div class="tiles" id="tiles"></div>
+
+  <h2>What works and what doesn't (yet)</h2>
+  <div class="cols">
+    <div class="card"><b>Works</b><ul class="works" id="works"></ul></div>
+    <div class="card"><b>Doesn't (yet)</b><ul class="fails" id="fails"></ul></div>
+  </div>
+  <p class="note">Single runs, one seed, training-batch metrics. Nothing here is a held-out evaluation or a controlled comparison.</p>
+
+  <h2>How the pipeline is wired</h2>
+  <div class="card"><img src="figures/architecture.png" alt="Architecture: run_all.py starts a config script, pipeline.py runs four independent TRL trainers (SFT, Reward, DPO, GRPO), each from a pretrained Hugging Face checkpoint, and writes outputs per stage."></div>
+
+  <h2>SFT: Qwen2.5-0.5B on Capybara</h2>
+  <div class="card">
+    <label>Metric <select id="sftMetric"><option value="loss">training loss</option><option value="mean_token_accuracy">mean token accuracy</option></select></label>
+    <div id="sftChart" class="chart"></div>
+    <p class="note">Light dots: one optimizer step (<span id="sftSeq"></span> sequences). Line: rolling mean over 20 steps. The run was stopped by hand.</p>
+  </div>
+
+  <h2>GRPO: Qwen2.5-0.5B-Instruct on DeepMath-103K</h2>
+  <div class="card">
+    <div id="grpoChart" class="chart"></div>
+    <p class="note">Reward = mean of the rule-based accuracy reward (1 = math-verify judged the answer correct) over the step's <span id="grpoSeq"></span> completions. Line: rolling mean over 25 steps.</p>
+  </div>
+  <div class="cols">
+    <div class="card"><b>Why there is little to learn from</b><div id="signalChart" class="chart small"></div>
+      <p class="note">GRPO learns from differences within a group of completions for the same prompt. With <span id="grpoGen"></span> completions per prompt, all are usually wrong, so the group has zero reward spread, the advantage is zero and so is the gradient. <span id="signalModel"></span></p></div>
+    <div class="card"><b>Completions hit the length limit</b><div id="clipChart" class="chart small"></div>
+      <p class="note">Fraction of completions cut off at <code>max_completion_length</code>; a cut-off answer cannot be graded correct.</p></div>
+  </div>
+
+  <h2>Unscorable ground truths</h2>
+  <div class="cols">
+    <div class="card"><div id="goldChart" class="chart small"></div></div>
+    <div class="card" id="goldText"></div>
+  </div>
+
+  <h2>Concrete inputs and outputs</h2>
+  <div class="card">
+    <label>Sample <select id="exSelect"></select></label>
+    <p><b>Prompt</b></p><pre id="exPrompt"></pre>
+    <p><b>Ground truth</b>: <code id="exGold"></code> &nbsp; <b>Reward</b>: <code>None</code> from <code>accuracy_reward</code>, summed to 0 by TRL v0.26.2</p>
+    <p><b>Model output</b> (sampled during training; may be cut at the token limit)</p><pre id="exCompletion"></pre>
+  </div>
+
+  <h2>How far the runs got</h2>
+  <div class="card"><div id="progressChart" class="chart small"></div></div>
+
+  <h2>Scores table</h2>
+  <div class="card"><div id="scores"></div></div>
+
+  <p class="note">Source code, methodology, glossary and to-do list: <a href="https://github.com/BurnyCoder/large-language-model-reinforcement-learning-pipeline#readme">README</a>.
+    Static versions: <a href="figures/summary_card_x.png">summary card</a> · <a href="figures/poster.png">poster</a>.</p>
+</main>
+<script>
+// Read palette/ink from CSS so light and dark mode share one code path.
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = { blue: css("--blue"), orange: css("--orange"), aqua: css("--aqua"), ink: css("--ink"), ink2: css("--ink2"), grid: css("--grid"), axis: css("--axis"), surface: css("--surface") };
+const rolling = (v, w) => v.map((_, i) => { const s = v.slice(Math.max(0, i - w + 1), i + 1); return s.reduce((a, b) => a + b, 0) / s.length; });
+const layout = (ytitle, extra = {}) => ({
+  margin: { l: 60, r: 16, t: 16, b: 48 }, paper_bgcolor: C.surface, plot_bgcolor: C.surface,
+  font: { family: "system-ui, -apple-system, Segoe UI, sans-serif", color: C.ink2, size: 13 },
+  xaxis: { title: { text: "optimizer step" }, gridcolor: C.grid, linecolor: C.axis, zeroline: false },
+  yaxis: { title: { text: ytitle }, gridcolor: C.grid, linecolor: C.axis, zeroline: false },
+  hovermode: "x unified", legend: { orientation: "h", y: 1.12 }, ...extra });
+const cfg = { displaylogo: false, responsive: true };
+const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const ci = d => `${d.mean.toFixed(3)} ± ${d.ci95.toFixed(3)}`;
+
+fetch("data/site_data.json").then(r => r.json()).then(D => {
+  const S = D.summary, sft = S.sft_prod, g = S.grpo_prod, sm = S.smoke_test;
+  // KPI tiles
+  document.getElementById("tiles").innerHTML = [
+    [`${sm.n_passed}/${sm.stages.length}`, `smoke-test stages passed (${(sm.total_s / 60).toFixed(1)} min)`],
+    [`${sft.pct_done.toFixed(1)}%`, `of planned SFT steps run (${sft.steps_progress} / ${sft.steps_total.toLocaleString()})`],
+    [`${g.pct_done.toFixed(2)}%`, `of planned GRPO steps run (${g.steps_progress} / ${g.steps_total.toLocaleString()})`],
+    [`${Math.round(100 * g.frac_steps_zero_grad)}%`, "of GRPO steps had exactly zero gradient"],
+  ].map(([v, k]) => `<div class="card tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+  const seq = c => (+c.per_device_train_batch_size) * (+c.gradient_accumulation_steps);
+  document.getElementById("sftSeq").textContent = seq(sft.config);
+  document.getElementById("grpoSeq").textContent = seq(g.config);
+  document.getElementById("grpoGen").textContent = g.config.num_generations;
+  // i.i.d. binary-reward model: P(zero spread) = p^G + (1-p)^G (computed in analysis/summary.py)
+  const M = g.signal_model, pct = x => (100 * x).toFixed(1) + "%";
+  document.getElementById("signalModel").textContent =
+    `With mean reward p = ${M.p_hat.toFixed(4)}, independent outcomes predict p^G + (1-p)^G = ${pct(M.predicted_zero_std)} ` +
+    `of groups without signal; the logs show ${pct(M.observed_zero_std)}. With 8 completions per prompt the prediction drops to ${pct(M.predicted_zero_std_G8)}.`;
+  document.getElementById("works").innerHTML = D.works.map(t => `<li>${esc(t)}</li>`).join("");
+  document.getElementById("fails").innerHTML = D.fails.map(t => `<li>${esc(t)}</li>`).join("");
+
+  // SFT chart with metric selector
+  const drawSft = key => {
+    const x = D.sft.map(r => r.step), y = D.sft.map(r => r[key]);
+    Plotly.react("sftChart", [
+      { x, y, mode: "markers", name: "per step", marker: { color: C.blue, size: 5, opacity: 0.3 } },
+      { x, y: rolling(y, 20), mode: "lines", name: "rolling mean (20)", line: { color: C.blue, width: 2 } },
+    ], layout(key === "loss" ? "cross-entropy loss" : "next-token accuracy"), cfg);
+  };
+  drawSft("loss");
+  document.getElementById("sftMetric").addEventListener("change", e => drawSft(e.target.value));
+
+  // GRPO reward and diagnostics (one y-axis per chart)
+  const gx = D.grpo.map(r => r.step), rew = D.grpo.map(r => r.reward);
+  Plotly.newPlot("grpoChart", [
+    { x: gx, y: rew, mode: "markers", name: "per step", marker: { color: C.orange, size: 5, opacity: 0.35 } },
+    { x: gx, y: rolling(rew, 25), mode: "lines", name: "rolling mean (25)", line: { color: C.orange, width: 2 } },
+  ], layout("accuracy reward (0–1)", { yaxis: { range: [-0.02, 1.02], title: { text: "accuracy reward (0–1)" }, gridcolor: C.grid } }), cfg);
+  Plotly.newPlot("signalChart", [
+    { x: gx, y: rolling(D.grpo.map(r => r.frac_reward_zero_std), 25), mode: "lines", name: "groups with zero reward spread", line: { color: C.orange, width: 2 } },
+    { x: gx, y: rolling(D.grpo.map(r => r.grad_norm === 0 ? 1 : 0), 25), mode: "lines", name: "steps with zero gradient", line: { color: C.aqua, width: 2 } },
+  ], layout("fraction (rolling 25)", { yaxis: { range: [0, 1.02], title: { text: "fraction (rolling 25)" }, gridcolor: C.grid } }), cfg);
+  const clip = D.grpo.map(r => r["completions/clipped_ratio"]);
+  Plotly.newPlot("clipChart", [
+    { x: gx, y: clip, mode: "markers", name: "per step", marker: { color: C.orange, size: 4, opacity: 0.3 } },
+    { x: gx, y: rolling(clip, 25), mode: "lines", name: "rolling mean (25)", line: { color: C.orange, width: 2 } },
+  ], layout("clipped fraction", { yaxis: { range: [0, 1.02], title: { text: "clipped fraction" }, gridcolor: C.grid } }), cfg);
+
+  // Unscorable gold answers
+  const gold = Object.entries(g.none_reward_gold_answers);
+  Plotly.newPlot("goldChart", [{ type: "bar", x: gold.map(([k]) => k), y: gold.map(([, v]) => v), marker: { color: C.orange },
+    hovertemplate: "gold answer %{x}: %{y} warnings<extra></extra>" }],
+    layout("TRL warnings", { xaxis: { title: { text: "gold answer in the dataset" } }, hovermode: "closest" }), cfg);
+  document.getElementById("goldText").innerHTML = `<p>TRL's <code>accuracy_reward</code> parses the dataset's gold answer with
+    <a href="https://github.com/huggingface/Math-Verify">math-verify</a>. Plain words like <code>Yes</code> are not math, so parsing fails,
+    the reward is <code>None</code>, and TRL v0.26.2 counts the sample as reward 0.</p>
+    <p><b>${g.none_reward_warnings}</b> such warnings appeared in <b>${g.none_reward_steps}</b> of ${g.steps_logged} logged steps, and every one
+    had a Boolean gold answer. Fix: filter these prompts out or add a string-match reward for Yes/No/True/False.</p>`;
+
+  // Example viewer
+  const sel = document.getElementById("exSelect");
+  sel.innerHTML = D.examples.map((e, i) => `<option value="${i}">step ${e.step}: gold = ${esc(e.solution)}</option>`).join("");
+  const showEx = i => { const e = D.examples[i];
+    document.getElementById("exPrompt").textContent = e.prompt;
+    document.getElementById("exGold").textContent = e.solution;
+    document.getElementById("exCompletion").textContent = e.completion; };
+  showEx(0); sel.addEventListener("change", e => showEx(+e.target.value));
+
+  // Progress vs plan (linear % axis)
+  Plotly.newPlot("progressChart", [{ type: "bar", orientation: "h", y: ["SFT", "GRPO"], x: [sft.pct_done, g.pct_done],
+    marker: { color: [C.blue, C.orange] }, text: [`${sft.steps_progress}/${sft.steps_total.toLocaleString()} steps, ${sft.elapsed_h.toFixed(1)} h`, `${g.steps_progress}/${g.steps_total.toLocaleString()} steps, ${g.elapsed_h.toFixed(1)} h`],
+    textposition: "outside", hovertemplate: "%{y}: %{x:.2f}% done<extra></extra>" }],
+    layout("", { xaxis: { range: [0, 100], title: { text: "% of planned optimizer steps completed" }, gridcolor: C.grid }, yaxis: { autorange: "reversed" }, hovermode: "closest" }), cfg);
+
+  // Scores table (same numbers as the README table)
+  const rows = [
+    ["SFT, production", "Qwen2.5-0.5B", `${sft.steps_progress}/${sft.steps_total.toLocaleString()}`, `loss ${ci(sft.loss_first_quarter)} → ${ci(sft.loss_last_quarter)}`, "not run"],
+    ["Reward model, production", "Qwen2.5-0.5B-Instruct", "0 (not reached)", "—", "not run"],
+    ["DPO, production", "Qwen2.5-0.5B-Instruct", "0 (not reached)", "—", "not run"],
+    ["GRPO, production", "Qwen2.5-0.5B-Instruct", `${g.steps_progress}/${g.steps_total.toLocaleString()}`, `reward ${ci(g.reward_first_quarter)} → ${ci(g.reward_last_quarter)}`, "not run"],
+    ...sm.stages.map(r => [`${r.stage}, smoke test`, "SmolLM2-135M-Instruct", `10/10, ${r.status}`, `final train_loss ${r.train_loss.toFixed(3)}`, "n/a"]),
+    ["Untrained Qwen2.5-0.5B-Instruct (baseline)", "—", "—", "—", "not run"],
+    ["GRPO with random reward (control)", "—", "—", "—", "not run"],
+  ];
+  document.getElementById("scores").innerHTML = `<table><tr><th>Run</th><th>Initial checkpoint</th><th>Steps</th><th>Training-batch metric, first → last quarter (mean ± 95% CI)</th><th>Held-out eval</th></tr>` +
+    rows.map(r => `<tr>${r.map((c, i) => `<td class="${i > 1 ? "num" : ""}">${esc(c)}</td>`).join("")}</tr>`).join("") + "</table>";
+}).catch(err => { document.getElementById("tiles").textContent = "Could not load data/site_data.json: " + err + " (serve this folder over HTTP)."; });
+</script>
+</body>
+</html>
