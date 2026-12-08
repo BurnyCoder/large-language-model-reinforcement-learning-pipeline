@@ -2,7 +2,7 @@
 Qwen 2.5 0.5B training pipeline.
 
 Runs all 4 algorithms (SFT, Reward, DPO, GRPO) with Qwen 2.5 0.5B models.
-This is the production configuration optimized for 6GB+ VRAM GPUs.
+This is the production configuration, developed on an 8 GB VRAM laptop GPU (6 GB untested).
 
 Usage:
     python qwen2.5_0.5b.py              # Run all 4 stages
@@ -70,11 +70,11 @@ configs = {
         model_name=INSTRUCT_MODEL,
         output_dir="Qwen2.5-0.5B-GRPO",
         dataset_name="trl-lib/DeepMath-103K",
-        per_device_train_batch_size=2,  # Must match num_generations=3
+        per_device_train_batch_size=2,  # Must be divisible by num_generations (default 2, algorithms/grpo.py)
         gradient_accumulation_steps=4,
         gradient_checkpointing=True,
         bf16=True,
-        use_liger_kernel=True,  # ~60% memory reduction on training ops
+        use_liger_kernel=True,  # Fused Triton kernels; Liger reports up to 60% less memory (not measured here)
         dataloader_pin_memory=True,
         dataloader_num_workers=4,
         save_steps=50,
