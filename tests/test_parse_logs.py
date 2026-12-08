@@ -68,6 +68,8 @@ def test_replace_block_only_touches_marked_region():
     assert out == "intro\n<!-- AUTO:x -->\nnew\n<!-- /AUTO:x -->\noutro 42\n"
     with pytest.raises(KeyError):
         replace_block(text, "missing", "new")
+    indented = "1. item\n   <!-- AUTO:y -->\n   old\n   <!-- /AUTO:y -->\n"
+    assert replace_block(indented, "y", "a\nb") == "1. item\n   <!-- AUTO:y -->\n   a\n   b\n   <!-- /AUTO:y -->\n"
 
 
 # ---- Integration tests on the committed logs -------------------------------------
@@ -114,3 +116,8 @@ def test_grpo_tuning_attempts(results):
     attempts = results["grpo_attempts"]
     assert len(attempts) >= 10
     assert {a["num_generations"] for a in attempts if a["num_generations"]} >= {"2", "3", "4"}
+    # grpo.py raised the batch from 2 to 8 to make it divisible by num_generations=8; report the effective value
+    by_run = {a["run"]: a for a in attempts}
+    assert by_run["20260113_053536"]["per_device_train_batch_size"] == "8"
+    # canonical-run paths are repo-relative (clickable on GitHub, no local path leaked)
+    assert results["grpo_prod"]["log"] == "logs/run_all_20260113_063151/qwen2.5_0.5b_output.log"

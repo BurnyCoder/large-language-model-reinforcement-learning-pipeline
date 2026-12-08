@@ -37,7 +37,7 @@ def main() -> None:
     log = setup_logging()
     log.info("phase 1/4: parsing logs in %s", ROOT / "logs")
     parsed = parse_logs.parse_all(ROOT / "logs")
-    for name in parse_logs.CANONICAL_RUNS:
+    for name in ("sft_prod", "grpo_prod"):  # single-stage logs; the smoke log restarts steps per stage
         log.info("  %s: %d metric steps, %d dict/step mismatches", name,
                  len(parsed[name]["metrics"]), parsed[name]["alignment_mismatches"])
     log.info("phase 2/4: writing results/")

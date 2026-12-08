@@ -17,6 +17,7 @@ Log anatomy (verified by the tests on the committed logs):
 """
 
 import ast
+import json
 import re
 import warnings
 from pathlib import Path
@@ -129,6 +130,10 @@ def parse_smoke_table(text: str) -> tuple[list[dict], float]:
     return rows, total
 
 
+# grpo.py raises the batch size to a multiple of num_generations and logs the effective value.
+ADJUST_RE = re.compile(r"Adjusting per_device_train_batch_size from \d+ to (\d+)")
+# Generation settings transformers prints before sampling ("Generate config GenerationConfig {...}").
+GENCFG_RE = re.compile(r"GenerationConfig (\{.*?\n\})", re.S)
 SOLUTION_RE = re.compile(r"\{'solution': (['\"])(.*?)\1, 'prompt'")
 
 
@@ -185,6 +190,7 @@ def parse_run(path: Path) -> dict:
         "progress": parse_progress(text),
         "config": parse_config(text),
         "gpu_memory": parse_gpu_memory(text),
+        "generation_config": json.loads(m.group(1)) if (m := GENCFG_RE.search(text)) else {},
         "none_reward": parse_none_reward_warnings(text),
     }
 
@@ -202,7 +208,9 @@ def parse_grpo_attempts(log_root: Path) -> list[dict]:
             "run": log.parent.name.removeprefix("run_all_"),
             "num_generations": cfg.get("num_generations", ""),
             "max_completion_length": cfg.get("max_completion_length", ""),
-            "per_device_train_batch_size": cfg.get("per_device_train_batch_size", ""),
+            # effective value after grpo.py's divisibility adjustment, else the configured one
+            "per_device_train_batch_size": (m[1] if (m := ADJUST_RE.search(text))
+                                            else cfg.get("per_device_train_batch_size", "")),
             "use_liger_kernel": cfg.get("use_liger_kernel", ""),
             "last_step": max(steps) if steps else 0,
             "s_per_step": progress.get("s_per_it", ""),
@@ -214,6 +222,8 @@ def parse_grpo_attempts(log_root: Path) -> list[dict]:
 def parse_all(log_root: Path) -> dict:
     """Parse the three canonical runs plus all GRPO tuning attempts."""
     out = {name: parse_run(Path(log_root) / rel) for name, rel in CANONICAL_RUNS.items()}
+    for name, rel in CANONICAL_RUNS.items():  # repo-relative, so links work on GitHub and leak no local path
+        out[name]["log"] = f"{Path(log_root).name}/{rel}"
     smoke_text = read_log(Path(log_root) / CANONICAL_RUNS["smoke_test"])
     out["smoke_test"]["stages"], out["smoke_test"]["total_s"] = parse_smoke_table(smoke_text)
     out["grpo_attempts"] = parse_grpo_attempts(Path(log_root))

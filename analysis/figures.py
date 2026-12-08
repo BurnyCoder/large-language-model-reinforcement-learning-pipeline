@@ -173,8 +173,10 @@ def fig_attempts(s, out):
     ax.grid(axis="y", visible=False)
     ax.set(xlim=(0, max(a["s_per_step"] for a in rows) * 1.6), xlabel="seconds per optimizer step (last tqdm reading)",
            title="GRPO configurations tried, in run order (MMDD-HHMM)")
-    fig.text(0.01, -0.04, "G = num_generations, L = max_completion_length, bs = per-device batch size. "
-             "All runs were stopped by hand; the logs record no error.", color=INK2, fontsize=8.5)
+    skipped = len(s["grpo_attempts"]) - len(rows)  # runs stopped before tqdm printed a step time
+    fig.text(0.01, -0.10, "G = num_generations, L = max_completion_length, bs = per-device batch size (after grpo.py's "
+             f"divisibility adjustment).\nAll runs were stopped by hand; the logs record no error. {skipped} runs stopped "
+             "before their first timed step are not drawn (README table lists them).", color=INK2, fontsize=8.5)
     _save(fig, out / "grpo_attempts.png")
 
 

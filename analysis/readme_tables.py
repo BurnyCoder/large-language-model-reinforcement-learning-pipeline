@@ -16,16 +16,31 @@ LOG_URL = "logs/{}"  # relative links work on GitHub and in a local checkout
 
 
 def replace_block(text: str, name: str, content: str) -> str:
-    """Replace the body of the AUTO block ``name``; raise KeyError if its markers are absent."""
-    pattern = re.compile(rf"(<!-- AUTO:{re.escape(name)} -->\n).*?(\n<!-- /AUTO:{re.escape(name)} -->)", re.S)
+    """Replace the body of the AUTO block ``name``; raise KeyError if its markers are absent.
+
+    Markers may be indented (e.g. inside a list item); the content is then indented the same
+    way so it stays inside that Markdown block.
+    """
+    n = re.escape(name)
+    pattern = re.compile(rf"^(?P<indent>[ \t]*)(?P<open><!-- AUTO:{n} -->).*?(?P<close>\n[ \t]*<!-- /AUTO:{n} -->)", re.S | re.M)
     if not pattern.search(text):
         raise KeyError(f"README has no AUTO block named {name!r}")
-    return pattern.sub(lambda m: m.group(1) + content + m.group(2), text, count=1)
+
+    def fill(m):
+        body = "\n".join(m["indent"] + line if line else line for line in content.split("\n"))
+        return m["indent"] + m["open"] + "\n" + body + m["close"]
+
+    return pattern.sub(fill, text, count=1)
 
 
 def ci(d: dict, nd: int = 3) -> str:
     """'mean ± ci95' with ``nd`` decimals."""
     return f"{d['mean']:.{nd}f} ± {d['ci95']:.{nd}f}"
+
+
+def plain(value: str) -> str:
+    """Show logged enum reprs like ``SchedulerType.LINEAR`` as the config string ``linear``."""
+    return m[1].lower() if (m := re.fullmatch(r"[A-Z]\w+\.([A-Z0-9_]+)", value)) else value
 
 
 def link(path: str) -> str:
@@ -121,9 +136,15 @@ def block_hyperparams(s: dict) -> str:
     sft, g = s["sft_prod"]["config"], s["grpo_prod"]["config"]
     keys = list(dict.fromkeys([*sft.keys(), *g.keys()]))
     rows = ["| Argument (as logged) | SFT, production | GRPO, production |", "|---|---|---|"]
-    rows += [f"| `{k}` | {sft.get(k, '—') or '—'} | {g.get(k, '—') or '—'} |" for k in keys]
+    rows += [f"| `{k}` | {plain(sft.get(k, '—') or '—')} | {plain(g.get(k, '—') or '—')} |" for k in keys]
     rows.append(f"| sequences per optimizer step | {sequences_per_step(sft)} | {sequences_per_step(g)} completions "
                 f"({sequences_per_step(g) // int(g['num_generations'])} prompts × {g['num_generations']}) |")
+    S, G = s["sft_prod"], s["grpo_prod"]
+    rows.append(f"| training rows (logged) | {S['train_rows']:,} | {G['train_rows']:,} |")
+    rows.append(f"| planned steps: logged / rows × epochs ÷ prompts per step | {S['steps_total']:,} / {S['planned_steps_check']:,} "
+                f"| {G['steps_total']:,} / {G['planned_steps_check']:,} |")
+    gen = ", ".join(f"{k}={v}" for k, v in G["model_generation_config"].items())
+    rows.append(f"| model `generation_config` printed before sampling | — | {gen} |")
     return "\n".join(rows)
 
 
@@ -159,7 +180,16 @@ def block_hardware(s: dict) -> str:
     ])
 
 
-BLOCKS = {"tldr": block_tldr, "highlights": block_highlights, "scores": block_scores, "smoke": block_smoke,
+def block_signal(s: dict) -> str:
+    m = s["grpo_prod"]["signal_model"]
+    return (f"Plugging in the mean training reward p̂ = {m['p_hat']:.4f} and G = {m['G']} predicts that "
+            f"{100 * m['predicted_zero_std']:.1f}% of groups carry no signal; the logs show "
+            f"{100 * m['observed_zero_std']:.1f}% (TRL's `frac_reward_zero_std`). The observed value is higher, as expected "
+            "when prompts differ in difficulty (most prompts are never solved, a few often are). "
+            f"With G = 8 completions the same p̂ would leave {100 * m['predicted_zero_std_G8']:.1f}% of groups without signal.")
+
+
+BLOCKS = {"signal": block_signal, "tldr": block_tldr, "highlights": block_highlights, "scores": block_scores, "smoke": block_smoke,
           "example": block_example, "unscorable": block_unscorable, "hyperparams": block_hyperparams,
           "runs": block_runs, "attempts": block_attempts, "hardware": block_hardware}
 

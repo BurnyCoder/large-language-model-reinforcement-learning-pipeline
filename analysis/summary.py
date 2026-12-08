@@ -55,6 +55,31 @@ def cis_overlap(a: dict, b: dict) -> bool:
     return a["mean"] - a["ci95"] <= b["mean"] + b["ci95"] and b["mean"] - b["ci95"] <= a["mean"] + a["ci95"]
 
 
+def signal_model(p: float, g: int, observed: float) -> dict:
+    """Zero-advantage probability of a GRPO group under i.i.d. binary rewards.
+
+    With per-completion success probability p and G completions per prompt, the group's
+    rewards have zero spread (so every advantage (r - mean) / std is 0, DeepSeekMath eq. for
+    outcome supervision, arXiv:2402.03300 Sec. 4.1.2) iff all G succeed or all fail:
+    P = p**G + (1 - p)**G. Heterogeneous prompt difficulty raises the true value above this
+    (Jensen's inequality: the map is convex in p).
+    """
+    zero = lambda k: p ** k + (1 - p) ** k
+    return {"p_hat": r6(p), "G": g, "predicted_zero_std": r6(zero(g)),
+            "predicted_zero_std_G8": r6(zero(8)), "observed_zero_std": r6(observed)}
+
+
+def rows(run: dict) -> int:
+    """Training rows printed in the log's Dataset Information table."""
+    return int(run["config"]["Samples"].replace(",", ""))
+
+
+def planned_steps(run: dict, completions_per_prompt: int) -> int:
+    """Expected optimizer steps = rows x epochs / prompts per step (rounded to nearest)."""
+    prompts_per_step = sequences_per_step(run["config"]) // completions_per_prompt
+    return round(rows(run) * float(run["config"]["num_train_epochs"]) / prompts_per_step)
+
+
 def throughput(run: dict) -> dict:
     """Wall-clock progress from the last tqdm reading: elapsed, s/step, projected total."""
     p = run["progress"]
@@ -88,18 +113,24 @@ def summarize(parsed: dict) -> dict:
             "log": sft["log"], **throughput(sft), "alignment_mismatches": sft["alignment_mismatches"],
             "loss_first_quarter": loss_q1, "loss_last_quarter": loss_q4,
             "acc_first_quarter": acc_q1, "acc_last_quarter": acc_q4,
+            "train_rows": rows(sft), "planned_steps_check": planned_steps(sft, 1),
             "gpu_memory": sft["gpu_memory"],
             "config": {k: sft["config"].get(k, "") for k in SFT_KEYS},
         },
         "grpo_prod": {
             "log": grpo["log"], **throughput(grpo), "alignment_mismatches": grpo["alignment_mismatches"],
             "reward_first_quarter": rew_q1, "reward_last_quarter": rew_q4,
+            "train_rows": rows(grpo), "planned_steps_check": planned_steps(grpo, int(grpo["config"]["num_generations"])),
+            "model_generation_config": {k: v for k, v in grpo["generation_config"].items()
+                                        if k in ("temperature", "top_p", "top_k", "repetition_penalty")},
             "frac_steps_reward_positive": r6(sum(r > 0 for r in rewards) / len(rewards)),
             "frac_steps_zero_grad": r6(sum(m["grad_norm"] == 0 for m in gm) / len(gm)),
             "mean_frac_reward_zero_std": r6(statistics.fmean(m["frac_reward_zero_std"] for m in gm)),
             "mean_clipped_ratio": r6(statistics.fmean(m["completions/clipped_ratio"] for m in gm)),
             "mean_completion_length": r6(statistics.fmean(m["completions/mean_length"] for m in gm)),
             "reward_cis_overlap": cis_overlap(rew_q1, rew_q4),
+            "signal_model": signal_model(statistics.fmean(rewards), int(grpo["config"]["num_generations"]),
+                                         statistics.fmean(m["frac_reward_zero_std"] for m in gm)),
             "none_reward_warnings": len(unscorable),
             "none_reward_recovered": len(complete),
             "none_reward_steps": len({u["step"] for u in unscorable}),
