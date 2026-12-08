@@ -145,7 +145,7 @@ Using the fact that \( v = \begin{pmatrix} x & y & z & w \end{pmatrix} \) implie
 \[
 ```
 
-Reward: math-verify cannot parse the gold answer `Yes`, so `accuracy_reward` returned `None` for this sample; TRL v0.26.2 then sums the all-`None` row to a reward of 0. This is not a one-off: across the run, 138 generation batches (138 of 256 logged steps) contained such a sample.
+Reward: TRL's `accuracy_reward` parses the gold answer with math-verify's default LaTeX and expression extractors and returns `None` if nothing is found ([source](https://github.com/huggingface/trl/blob/v0.26.2/trl/rewards/accuracy_rewards.py#L57-L75)). A bare word such as `Yes` contains no mathematical expression, so the parse is empty ([`tests/test_reward_root_cause.py`](tests/test_reward_root_cause.py) checks this for Yes/No/True/False, with numeric answers as a control). TRL v0.26.2 then sums the all-`None` row to a reward of 0, so the sample counts as wrong whatever the model wrote. This is not a one-off: across the run, 138 generation batches (138 of 256 logged steps) contained such a sample.
 <!-- /AUTO:example -->
 
 **Checking the ground truth by hand.** With v = (x, y, z, w), Q(v) = vᵀAv = x² + y² + 2zw. The
@@ -568,6 +568,7 @@ python qwen2.5_0.5b.py --stage dpo
 ├── results/                 # Generated: per-step CSVs, summary.json, unscorable samples
 ├── docs/                    # Documentation, figures and the GitHub Pages site (index.html)
 ├── reports/reviews/         # Fact-check / audit notes
+├── LICENSE                  # MIT
 ├── cache_config.py          # HuggingFace cache directory configuration
 ├── pipeline.py              # Runs all algorithms for a given config
 ├── qwen2.5_0.5b.py          # Qwen 2.5 0.5B production configs
@@ -618,6 +619,7 @@ stopped.
 
 ### Planned runs
 
+<!-- AUTO:planned -->
 | # | Run | Role | Model / init | Data | Differs from completed runs by | Eval |
 |---|---|---|---|---|---|---|
 | 1 | Untrained Qwen2.5-0.5B-Instruct | baseline | Hub checkpoint | DeepMath-103K test split | no training | accuracy (math-verify + Boolean string match), 95% CI |
@@ -625,11 +627,12 @@ stopped.
 | 3 | GRPO, random reward | control | as 2 | as 2 | reward replaced by Bernoulli(p̂) | same as 1 |
 | 4 | GRPO ablations | ablation | as 2 | as 2 | Liger off; G ∈ {2, 4, 8}; `max_completion_length` ∈ {512, 1024} | same as 1 |
 | 5 | Chained SFT → DPO | method variant | SFT output | UltraFeedback | DPO initialized from the SFT checkpoint | reward-model win rate on UltraFeedback test |
+<!-- /AUTO:planned -->
 
 ## To-do
 
 - [ ] Evaluate the untrained Instruct model on the held-out DeepMath test split (baseline row of the scores table).
-- [ ] Fix the GRPO reward for Boolean gold answers (filter or string-match), then rerun GRPO with more completions per prompt and a fixed step budget.
+- [ ] Fix the GRPO reward for Boolean gold answers (filter them, or grade them with math-verify 0.9.0's `StringExtractionConfig(strings=("Yes", "No", "True", "False"))`; in a CPU check it graded "the final answer is Yes" correctly but extracted nothing from `oxed{Yes}`, so boxed answers need extra handling), then rerun GRPO with more completions per prompt and a fixed step budget.
 - [ ] Add a random-reward GRPO control and the ablations in the planned-runs table; ≥ 3 seeds for confidence intervals.
 - [ ] Find out why steps take minutes (test the sysmem-fallback hypothesis; try vLLM generation; profile).
 - [ ] Add `resume_from_checkpoint` so long runs survive restarts.
@@ -642,6 +645,10 @@ stopped.
 - **Single runs, one seed, training metrics only.** No result here generalizes beyond these runs;
   nothing is a held-out or controlled comparison.
 - **Incomplete runs.** Both production runs were stopped by hand long before their planned end.
+- **No checkpoint resume.** The trainers are called without `resume_from_checkpoint`, so an interrupted
+  run restarts from step 0 ([docs](docs/outputs-and-monitoring.md#output-structure)).
+- **Seed not set in code.** The logged `seed` is the transformers default; no run varied it, so seed
+  sensitivity is unknown.
 - **Unpinned dependencies.** The logged GRPO run matches TRL v0.26.2; other versions handle
   `None` rewards differently: current TRL main (checked 2026-12-08) marks an all-`None` sample as
   NaN, leaves it out of the group baseline and sets its advantage to 0

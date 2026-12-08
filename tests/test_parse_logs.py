@@ -84,6 +84,7 @@ def test_sft_production_run(results):
     assert sft["metrics"][0]["loss"] == pytest.approx(1.903)  # first logged SFT step
     assert len(sft["metrics"]) == 260
     assert sft["progress"]["steps_total"] == 1482
+    assert sft["progress"]["steps_done"] == 261  # last tqdm reading before the run was stopped
     assert sft["alignment_mismatches"] == 0  # every dict agrees with its "Step N:" line
 
 
@@ -91,6 +92,7 @@ def test_grpo_production_run(results):
     grpo = results["grpo_prod"]
     assert len(grpo["metrics"]) == 256
     assert grpo["progress"]["steps_total"] == 73401
+    assert grpo["progress"]["steps_done"] == 257
     assert grpo["alignment_mismatches"] == 0
     assert grpo["config"]["loss_type"] == "dapo"
     assert grpo["config"]["num_generations"] == "2"
