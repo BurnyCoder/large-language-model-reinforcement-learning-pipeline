@@ -31,6 +31,8 @@ logs in `logs/`, so this file quotes result values only by their key in
 | 18 | Seeds | Logged `seed` = 42 (transformers default; not set in code) | Not documented | Logged value shown in AUTO:hyperparams |
 | 19 | TRL version | Log warning location `grpo_trainer.py:1216` matches `logger.warning` only in [v0.26.2](https://github.com/huggingface/trl/blob/v0.26.2/trl/trainer/grpo_trainer.py#L1216) | Not documented; requirements give lower bounds only | Inferred version stated with the evidence |
 | 20 | (new) All-`None` reward rows become reward 0 | v0.26.2 [L1940](https://github.com/huggingface/trl/blob/v0.26.2/trl/trainer/grpo_trainer.py#L1940) `nansum`; main marks them NaN and forces advantage 0 | Verified in source | Stated with links |
+| 20b | (new) math-verify cannot parse Boolean gold answers | TRL v0.26.2 [`accuracy_rewards.py` L57-75](https://github.com/huggingface/trl/blob/v0.26.2/trl/rewards/accuracy_rewards.py#L57-L75) returns `None` on an empty gold parse; math-verify 0.9.0 `parse()` with default extractors returns `[]` for Yes/No/True/False and parses `3`, `rac{1}{2}` (control) | Verified by execution (CPU) | [`tests/test_reward_root_cause.py`](../../tests/test_reward_root_cause.py); README example explains the mechanism |
+| 20c | (new) `StringExtractionConfig` as a fix | math-verify 0.9.0 with `strings=("Yes","No","True","False")`: grades "the final answer is Yes" correct, extracts nothing from `oxed{Yes}` | Partial fix | To-do states the boxed-answer caveat |
 | 21 | (new) Dataset gold answer "Yes" in the shown example is correct | Sylvester's law of inertia: x²+y²+2zw and x²+y²−zw both have signature (3,1) | Verified by hand | Derivation in README |
 | 22 | (new) Glossary definitions of `frac_reward_zero_std`, `completions/clipped_ratio`, DAPO normalization | [TRL GRPO docs](https://huggingface.co/docs/trl/main/en/grpo_trainer) | Verified (wording checked against the page) | — |
 | 23 | (new) vLLM speeds up generation | [TRL vLLM docs](https://huggingface.co/docs/trl/main/en/vllm_integration): `generate` is "the bottleneck" | Verified as TRL's statement; not tested here | Stated as untried |
@@ -76,6 +78,10 @@ was **not** resolved from the logs; the README says so.
   intervals are too narrow. Stated next to every use.
 - No baseline, control, ablation or held-out evaluation exists; the scores table shows them as
   "not run" instead of omitting them, and no improvement claim is made.
+
+## 3b. Plan-completion check (2026-12-09)
+
+A second pass against the approved plan found and closed: the example now explains *why* math-verify fails (row 20b); the website gained the run matrix and the ablation row of the scores table; README limitations now state the missing checkpoint resume and the unset seed; tests now assert the last logged steps (SFT 261, GRPO 257); the project-structure listing includes LICENSE. The plan's `results/examples.json` exists as `results/grpo_unscorable_samples.json`.
 
 ## 4. Open issues (not fixable without GPU runs)
 
