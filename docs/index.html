@@ -115,7 +115,9 @@ const cfg = { displaylogo: false, responsive: true };
 const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 const ci = d => `${d.mean.toFixed(3)} ± ${d.ci95.toFixed(3)}`;
 
-fetch("data/site_data.json").then(r => r.json()).then(D => {
+// cache: "no-cache" revalidates with the server (ETag) so a freshly deployed page never pairs with stale data;
+// GitHub Pages lets browsers reuse files for 10 min (https://developer.mozilla.org/en-US/docs/Web/API/Request/cache).
+fetch("data/site_data.json", { cache: "no-cache" }).then(r => r.json()).then(D => {
   const S = D.summary, sft = S.sft_prod, g = S.grpo_prod, sm = S.smoke_test;
   // KPI tiles
   document.getElementById("tiles").innerHTML = [
