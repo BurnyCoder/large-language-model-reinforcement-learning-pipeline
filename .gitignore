@@ -15,3 +15,7 @@ cache/
 # Experiment tracking (local cache)
 .neptune/
 wandb/
+.venv/
+
+# Timestamped analysis run logs (python -m analysis.regenerate)
+logs/analysis/

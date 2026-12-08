@@ -1,0 +1,303 @@
+{
+  "hardware": {
+    "GPU 0": "NVIDIA GeForce RTX 5070 Laptop GPU (8.0 GB)",
+    "CUDA Version": "12.8",
+    "Platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "Python": "3.12.3",
+    "RAM": "15.3 GB (43.7% used)",
+    "CPU Cores": "16"
+  },
+  "smoke_test": {
+    "log": "logs/run_all_20260111_064032/smollm2_135m_output.log",
+    "total_s": 198.0,
+    "n_passed": 4,
+    "stages": [
+      {
+        "stage": "SFT",
+        "status": "PASSED",
+        "wall_s": 35.2,
+        "train_runtime_s": 26.1101,
+        "train_loss": 1.83831
+      },
+      {
+        "stage": "REWARD",
+        "status": "PASSED",
+        "wall_s": 22.7,
+        "train_runtime_s": 15.2287,
+        "train_loss": 0.891926
+      },
+      {
+        "stage": "DPO",
+        "status": "PASSED",
+        "wall_s": 93.5,
+        "train_runtime_s": 86.2242,
+        "train_loss": 0.689704
+      },
+      {
+        "stage": "GRPO",
+        "status": "PASSED",
+        "wall_s": 46.6,
+        "train_runtime_s": 39.0025,
+        "train_loss": 0.0
+      }
+    ]
+  },
+  "sft_prod": {
+    "log": "logs/run_all_20260111_215028/qwen2.5_0.5b_output.log",
+    "steps_logged": 260,
+    "steps_progress": 261,
+    "steps_total": 1482,
+    "elapsed_h": 21.9561,
+    "s_per_step": 302.843,
+    "pct_done": 17.6113,
+    "projected_total_h": 124.67,
+    "alignment_mismatches": 0,
+    "loss_first_quarter": {
+      "mean": 1.52603,
+      "ci95": 0.0359198,
+      "n": 65
+    },
+    "loss_last_quarter": {
+      "mean": 1.41594,
+      "ci95": 0.0301762,
+      "n": 65
+    },
+    "acc_first_quarter": {
+      "mean": 0.640128,
+      "ci95": 0.00550355,
+      "n": 65
+    },
+    "acc_last_quarter": {
+      "mean": 0.656786,
+      "ci95": 0.00515801,
+      "n": 65
+    },
+    "train_rows": 15806,
+    "planned_steps_check": 1482,
+    "gpu_memory": {
+      "allocated_gb_max": 5.54,
+      "reserved_gb_max": 10.84,
+      "total_gb": 8.0
+    },
+    "config": {
+      "learning_rate": "2e-05",
+      "per_device_train_batch_size": "8",
+      "gradient_accumulation_steps": "4",
+      "num_train_epochs": "3.0",
+      "lr_scheduler_type": "SchedulerType.LINEAR",
+      "max_length": "1024",
+      "loss_type": "nll",
+      "seed": "42",
+      "bf16": "Yes",
+      "gradient_checkpointing": "Yes",
+      "use_liger_kernel": "Yes",
+      "optim": "OptimizerNames.ADAMW_TORCH_FUSED"
+    }
+  },
+  "grpo_prod": {
+    "log": "logs/run_all_20260113_063151/qwen2.5_0.5b_output.log",
+    "steps_logged": 256,
+    "steps_progress": 257,
+    "steps_total": 73401,
+    "elapsed_h": 10.765,
+    "s_per_step": 150.794,
+    "pct_done": 0.350131,
+    "projected_total_h": 3074.56,
+    "alignment_mismatches": 0,
+    "reward_first_quarter": {
+      "mean": 0.0488281,
+      "ci95": 0.0241679,
+      "n": 64
+    },
+    "reward_last_quarter": {
+      "mean": 0.0878906,
+      "ci95": 0.0265527,
+      "n": 64
+    },
+    "train_rows": 97870,
+    "planned_steps_check": 73402,
+    "model_generation_config": {
+      "repetition_penalty": 1.1,
+      "temperature": 0.7,
+      "top_k": 20,
+      "top_p": 0.8
+    },
+    "frac_steps_reward_positive": 0.335938,
+    "frac_steps_zero_grad": 0.742188,
+    "mean_frac_reward_zero_std": 0.925781,
+    "mean_clipped_ratio": 0.643555,
+    "mean_completion_length": 468.637,
+    "reward_cis_overlap": true,
+    "signal_model": {
+      "p_hat": 0.0625,
+      "G": 2,
+      "predicted_zero_std": 0.882812,
+      "predicted_zero_std_G8": 0.596719,
+      "observed_zero_std": 0.925781
+    },
+    "none_reward_warnings": 138,
+    "none_reward_recovered": 135,
+    "none_reward_steps": 138,
+    "none_reward_gold_answers": {
+      "Yes": 92,
+      "No": 24,
+      "True": 12,
+      "False": 10
+    },
+    "gpu_memory": {
+      "allocated_gb_max": 5.54,
+      "reserved_gb_max": 10.23,
+      "total_gb": 8.0
+    },
+    "config": {
+      "learning_rate": "1e-06",
+      "per_device_train_batch_size": "2",
+      "gradient_accumulation_steps": "4",
+      "num_train_epochs": "3.0",
+      "lr_scheduler_type": "SchedulerType.LINEAR",
+      "num_generations": "2",
+      "generation_batch_size": "8",
+      "max_completion_length": "512",
+      "temperature": "1.0",
+      "beta": "0.0",
+      "epsilon": "0.2",
+      "loss_type": "dapo",
+      "scale_rewards": "group",
+      "seed": "42",
+      "bf16": "Yes",
+      "gradient_checkpointing": "Yes",
+      "use_liger_kernel": "Yes",
+      "use_vllm": "No",
+      "optim": "OptimizerNames.ADAMW_TORCH_FUSED"
+    }
+  },
+  "grpo_attempts": [
+    {
+      "run": "20260112_233145",
+      "num_generations": "4",
+      "max_completion_length": "256",
+      "per_device_train_batch_size": "4",
+      "use_liger_kernel": "No",
+      "last_step": 5,
+      "s_per_step": 66.52,
+      "traceback": false
+    },
+    {
+      "run": "20260113_050321",
+      "num_generations": "4",
+      "max_completion_length": "256",
+      "per_device_train_batch_size": "4",
+      "use_liger_kernel": "No",
+      "last_step": 4,
+      "s_per_step": 68.07,
+      "traceback": false
+    },
+    {
+      "run": "20260113_050954",
+      "num_generations": "4",
+      "max_completion_length": "256",
+      "per_device_train_batch_size": "4",
+      "use_liger_kernel": "No",
+      "last_step": 19,
+      "s_per_step": 70.52,
+      "traceback": false
+    },
+    {
+      "run": "20260113_053536",
+      "num_generations": "8",
+      "max_completion_length": "2560",
+      "per_device_train_batch_size": "8",
+      "use_liger_kernel": "No",
+      "last_step": 0,
+      "s_per_step": "",
+      "traceback": false
+    },
+    {
+      "run": "20260113_053743",
+      "num_generations": "4",
+      "max_completion_length": "512",
+      "per_device_train_batch_size": "4",
+      "use_liger_kernel": "No",
+      "last_step": 1,
+      "s_per_step": 79.45,
+      "traceback": false
+    },
+    {
+      "run": "20260113_054943",
+      "num_generations": "4",
+      "max_completion_length": "2048",
+      "per_device_train_batch_size": "4",
+      "use_liger_kernel": "Yes",
+      "last_step": 1,
+      "s_per_step": 180.96,
+      "traceback": false
+    },
+    {
+      "run": "20260113_060505",
+      "num_generations": "3",
+      "max_completion_length": "2048",
+      "per_device_train_batch_size": "3",
+      "use_liger_kernel": "Yes",
+      "last_step": 1,
+      "s_per_step": 203.85,
+      "traceback": false
+    },
+    {
+      "run": "20260113_061433",
+      "num_generations": "3",
+      "max_completion_length": "1024",
+      "per_device_train_batch_size": "3",
+      "use_liger_kernel": "Yes",
+      "last_step": 1,
+      "s_per_step": 124.33,
+      "traceback": false
+    },
+    {
+      "run": "20260113_062016",
+      "num_generations": "3",
+      "max_completion_length": "512",
+      "per_device_train_batch_size": "3",
+      "use_liger_kernel": "Yes",
+      "last_step": 1,
+      "s_per_step": 64.72,
+      "traceback": false
+    },
+    {
+      "run": "20260113_062432",
+      "num_generations": "2",
+      "max_completion_length": "512",
+      "per_device_train_batch_size": "2",
+      "use_liger_kernel": "Yes",
+      "last_step": 2,
+      "s_per_step": 100.1,
+      "traceback": false
+    },
+    {
+      "run": "20260113_062951",
+      "num_generations": "",
+      "max_completion_length": "",
+      "per_device_train_batch_size": "",
+      "use_liger_kernel": "",
+      "last_step": 0,
+      "s_per_step": "",
+      "traceback": false
+    },
+    {
+      "run": "20260113_063151",
+      "num_generations": "2",
+      "max_completion_length": "512",
+      "per_device_train_batch_size": "2",
+      "use_liger_kernel": "Yes",
+      "last_step": 257,
+      "s_per_step": 140.45,
+      "traceback": false
+    }
+  ],
+  "example": {
+    "step": 1,
+    "solution": "Yes",
+    "prompt": "Determine whether there exists an invertible matrix $P$ such that for the quadratic form $Q(v) = v'Av$, where $v = \\begin{pmatrix} x & y & z & w \\end{pmatrix}$ and $A = \\begin{pmatrix} 1 & 0 & 0 & 0 \\\\ 0 & 1 & 0 & 0 \\\\ 0 & 0 & 0 & 1 \\\\ 0 & 0 & 1 & 0 \\end{pmatrix}$, the expression $Q(Pv)$ equals $x^2 + y^2 - zw$. Assume all terms are in $\\mathbb{R}$. Provide a justification for your answer.",
+    "completion": "To determine whether there exists an invertible matrix \\( P \\) such that \\( Q(Pv) = x^2 + y^2 - zw \\) for the given quadratic form \\( Q(v) = v'Av \\) where \\( v = \\begin{pmatrix} x & y & z & w \\end{pmatrix} \\) and \\( A = \\begin{pmatrix} 1 & 0 & 0 & 0 \\\\ 0 & 1 & 0 & 0 \\\\ 0 & 0 & 0 & 1 \\\\ 0 & 0 & 1 & 0 \\end{pmatrix} \\), we need to show that there exists an invertible matrix \\( P \\) such that \\( P^{-1}AP = I \\).\n\nLet's start by writing out the expression for \\( v'Av \\):\n\\[ v'Av = \\begin{pmatrix} x & y & z & w \\end{pmatrix} \\begin{pmatrix} 1 & 0 & 0 & 0 \\\\ 0 & 1 & 0 & 0 \\\\ 0 & 0 & 0 & 1 \\\\ 0 & 0 & 1 & 0 \\end{pmatrix} \\begin{pmatrix} x \\\\ y \\\\ z \\\\ w \\end{pmatrix} = \\begin{pmatrix} xy + zw & yw & zw & wx \\end{pmatrix} \\begin{pmatrix} x \\\\ y \\\\ z \\\\ w \\end{pmatrix} = (xy + zw)x + (yw + zw)z + (zw + zw)w + (wx + zw) \\]\nThis can be simplified to:\n\\[ v'Av = (xy + zw)x + (yw + zw)z + (zw + zw)w + (wx + zw) = x^2y + xzw + wy^2 + wwz + wyzw + wzw^2 + wxzw + wxz + zwx + zw^2 = x^2(y + 1) + yz(y + 1) + wz(w + 1) + w^2(x + 1) \\]\nUsing the fact that \\( v = \\begin{pmatrix} x & y & z & w \\end{pmatrix} \\) implies \\( xv = y \\), \\( yv = z \\), \\( zv = w \\), we have:\n\\[",
+    "complete": true
+  }
+}
