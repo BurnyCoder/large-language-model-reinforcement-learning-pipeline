@@ -111,8 +111,11 @@ def block_example(s: dict) -> str:
         f"Ground-truth `solution` column: **`{ex['solution']}`**", "",
         "Model output (Qwen2.5-0.5B-Instruct policy, sampled during training):",
         "", "```text", ex["completion"], "```", "",
-        f"Reward: math-verify cannot parse the gold answer `{ex['solution']}`, so `accuracy_reward` returned `None` "
-        "for this sample; TRL v0.26.2 then sums the all-`None` row to a reward of 0. "
+        f"Reward: TRL's `accuracy_reward` parses the gold answer with math-verify's default LaTeX and expression "
+        f"extractors and returns `None` if nothing is found ([source](https://github.com/huggingface/trl/blob/v0.26.2/trl/rewards/accuracy_rewards.py#L57-L75)). "
+        f"A bare word such as `{ex['solution']}` contains no mathematical expression, so the parse is empty "
+        "([`tests/test_reward_root_cause.py`](tests/test_reward_root_cause.py) checks this for Yes/No/True/False, with numeric answers as a control). "
+        "TRL v0.26.2 then sums the all-`None` row to a reward of 0, so the sample counts as wrong whatever the model wrote. "
         f"This is not a one-off: across the run, {g['none_reward_warnings']} generation batches "
         f"({g['none_reward_steps']} of {g['steps_logged']} logged steps) contained such a sample.",
     ])
@@ -148,13 +151,42 @@ def block_hyperparams(s: dict) -> str:
     return "\n".join(rows)
 
 
-def block_runs(s: dict) -> str:
+COMPLETED_HEADER = ["Log", "Script / stages", "Model", "Steps", "Wall time", "Outcome"]
+PLANNED_HEADER = ["#", "Run", "Role", "Model / init", "Data", "Differs from completed runs by", "Eval"]
+# Planned runs (none executed yet); one source for the README table and the website.
+PLANNED_RUNS = [
+    ["1", "Untrained Qwen2.5-0.5B-Instruct", "baseline", "Hub checkpoint", "DeepMath-103K test split", "no training",
+     "accuracy (math-verify + Boolean string match), 95% CI"],
+    ["2", "GRPO, fixed reward", "method", "Qwen2.5-0.5B-Instruct", "DeepMath train, Boolean items filtered or string-graded",
+     "reward fix, G ≥ 4, longer completions, fixed step budget", "same as 1, ≥ 3 seeds"],
+    ["3", "GRPO, random reward", "control", "as 2", "as 2", "reward replaced by Bernoulli(p̂)", "same as 1"],
+    ["4", "GRPO ablations", "ablation", "as 2", "as 2", "Liger off; G ∈ {2, 4, 8}; `max_completion_length` ∈ {512, 1024}", "same as 1"],
+    ["5", "Chained SFT → DPO", "method variant", "SFT output", "UltraFeedback", "DPO initialized from the SFT checkpoint",
+     "reward-model win rate on UltraFeedback test"],
+]
+
+
+def md_table(header: list[str], rows: list[list[str]]) -> str:
+    return "\n".join(["| " + " | ".join(header) + " |", "|" + "---|" * len(header)] + ["| " + " | ".join(r) + " |" for r in rows])
+
+
+def completed_runs(s: dict) -> list[list[str]]:
+    """One row per canonical run; the first cell is the repo-relative log path."""
     sft, g, sm = s["sft_prod"], s["grpo_prod"], s["smoke_test"]
-    rows = ["| Log | Script / stages | Model | Steps | Wall time | Outcome |", "|---|---|---|---|---|---|",
-            f"| {link(sm['log'])} | `run_all.py --test`: SFT, Reward, DPO, GRPO | SmolLM2-135M-Instruct | 10 per stage | {sm['total_s'] / 60:.1f} min | {sm['n_passed']}/{len(sm['stages'])} passed |",
-            f"| {link(sft['log'])} | `run_all.py --prod`: SFT (then Reward, DPO, GRPO) | Qwen2.5-0.5B | {sft['steps_progress']:,} / {sft['steps_total']:,} | {sft['elapsed_h']:.1f} h | stopped by hand during SFT |",
-            f"| {link(g['log'])} | `run_all.py --grpo`: GRPO only | Qwen2.5-0.5B-Instruct | {g['steps_progress']:,} / {g['steps_total']:,} | {g['elapsed_h']:.1f} h | stopped by hand |"]
-    return "\n".join(rows)
+    return [[sm["log"], "`run_all.py --test`: SFT, Reward, DPO, GRPO", "SmolLM2-135M-Instruct", "10 per stage",
+             f"{sm['total_s'] / 60:.1f} min", f"{sm['n_passed']}/{len(sm['stages'])} passed"],
+            [sft["log"], "`run_all.py --prod`: SFT (then Reward, DPO, GRPO)", "Qwen2.5-0.5B",
+             f"{sft['steps_progress']:,} / {sft['steps_total']:,}", f"{sft['elapsed_h']:.1f} h", "stopped by hand during SFT"],
+            [g["log"], "`run_all.py --grpo`: GRPO only", "Qwen2.5-0.5B-Instruct",
+             f"{g['steps_progress']:,} / {g['steps_total']:,}", f"{g['elapsed_h']:.1f} h", "stopped by hand"]]
+
+
+def block_runs(s: dict) -> str:
+    return md_table(COMPLETED_HEADER, [[link(r[0]), *r[1:]] for r in completed_runs(s)])
+
+
+def block_planned(s: dict) -> str:
+    return md_table(PLANNED_HEADER, PLANNED_RUNS)
 
 
 def block_attempts(s: dict) -> str:
@@ -191,7 +223,7 @@ def block_signal(s: dict) -> str:
 
 BLOCKS = {"signal": block_signal, "tldr": block_tldr, "highlights": block_highlights, "scores": block_scores, "smoke": block_smoke,
           "example": block_example, "unscorable": block_unscorable, "hyperparams": block_hyperparams,
-          "runs": block_runs, "attempts": block_attempts, "hardware": block_hardware}
+          "runs": block_runs, "planned": block_planned, "attempts": block_attempts, "hardware": block_hardware}
 
 
 def render_readme(summary: dict, readme: Path) -> None:
@@ -211,6 +243,8 @@ def write_site_data(parsed: dict, summary: dict, path: Path) -> None:
         "sft": keep("sft_prod", ["loss", "mean_token_accuracy", "grad_norm", "learning_rate"]),
         "grpo": keep("grpo_prod", ["reward", "frac_reward_zero_std", "grad_norm", "completions/clipped_ratio", "completions/mean_length"]),
         "examples": [u for u in parsed["grpo_prod"]["none_reward"] if u["complete"]][:20],
+        "run_matrix": {"completed_header": COMPLETED_HEADER, "completed": completed_runs(summary),
+                       "planned_header": PLANNED_HEADER, "planned": PLANNED_RUNS},
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")

@@ -93,6 +93,10 @@
   <h2>Scores table</h2>
   <div class="card"><div id="scores"></div></div>
 
+  <h2>Run matrix</h2>
+  <div class="card"><b>Completed runs</b><div id="runsDone"></div>
+    <b>Planned runs (not executed)</b><div id="runsPlanned"></div></div>
+
   <p class="note">Source code, methodology, glossary and to-do list: <a href="https://github.com/BurnyCoder/large-language-model-reinforcement-learning-pipeline#readme">README</a>.
     Static versions: <a href="figures/summary_card_x.png">summary card</a> · <a href="figures/poster.png">poster</a>.</p>
 </main>
@@ -194,9 +198,19 @@ fetch("data/site_data.json").then(r => r.json()).then(D => {
     ...sm.stages.map(r => [`${r.stage}, smoke test`, "SmolLM2-135M-Instruct", `10/10, ${r.status}`, `final train_loss ${r.train_loss.toFixed(3)}`, "n/a"]),
     ["Untrained Qwen2.5-0.5B-Instruct (baseline)", "—", "—", "—", "not run"],
     ["GRPO with random reward (control)", "—", "—", "—", "not run"],
+    ["GRPO ablations: Liger off, more generations, longer completions (ablation)", "—", "—", "—", "not run"],
   ];
   document.getElementById("scores").innerHTML = `<table><tr><th>Run</th><th>Initial checkpoint</th><th>Steps</th><th>Training-batch metric, first → last quarter (mean ± 95% CI)</th><th>Held-out eval</th></tr>` +
     rows.map(r => `<tr>${r.map((c, i) => `<td class="${i > 1 ? "num" : ""}">${esc(c)}</td>`).join("")}</tr>`).join("") + "</table>";
+  // Run matrix: same rows as the README tables (analysis/readme_tables.py); `code` spans become <code>.
+  const cell = c => esc(c).replace(/`([^`]+)`/g, "<code>$1</code>");
+  const repo = "https://github.com/BurnyCoder/large-language-model-reinforcement-learning-pipeline/blob/master/";
+  const table = (head, rows) => `<table><tr>${head.map(h => `<th>${esc(h)}</th>`).join("")}</tr>` +
+    rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("") + "</table>";
+  const RM = D.run_matrix;
+  document.getElementById("runsDone").innerHTML = table(RM.completed_header,
+    RM.completed.map(([log, ...rest]) => [`<a href="${repo + log}">${esc(log.split("/")[1])}</a>`, ...rest.map(cell)]));
+  document.getElementById("runsPlanned").innerHTML = table(RM.planned_header, RM.planned.map(r => r.map(cell)));
 }).catch(err => { document.getElementById("tiles").textContent = "Could not load data/site_data.json: " + err + " (serve this folder over HTTP)."; });
 </script>
 </body>
