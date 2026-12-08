@@ -210,15 +210,15 @@ autocorrelation between steps and are therefore optimistic.
 flowchart LR
     A["run_all.py<br/>--test | --prod | --grpo"] --> B["smollm2_135m.py<br/>smoke test: 10 steps, 10 samples"]
     A --> C["qwen2.5_0.5b.py<br/>production: full datasets<br/>(--stage sft|reward|dpo|grpo)"]
-    B --> P["pipeline.run_pipeline()<br/>run ID, runs/&lt;id&gt;/, run_info.json"]
+    B --> P["pipeline.run_pipeline()<br/>run ID, runs/RUN_ID/, run_info.json"]
     C --> P
     P --> S["algorithms/sft.py<br/>trl.SFTTrainer"]
     P --> R["algorithms/reward.py<br/>trl.RewardTrainer"]
     P --> D["algorithms/dpo.py<br/>trl.DPOTrainer"]
     P --> G["algorithms/grpo.py<br/>trl.GRPOTrainer + accuracy_reward"]
-    S & R & D & G --> O["runs/&lt;id&gt;/&lt;stage&gt;/<br/>weights, checkpoints,<br/>training_metrics.jsonl, console_output.log"]
+    S & R & D & G --> O["runs/RUN_ID/STAGE/<br/>weights, checkpoints,<br/>training_metrics.jsonl, console_output.log"]
     S & R & D & G --> W["W&B / Neptune / TensorBoard<br/>(REPORT_TO)"]
-    A --> L["logs/run_all_&lt;time&gt;/*.log<br/>(committed)"]
+    A --> L["logs/run_all_TIME/*.log<br/>(committed)"]
     L --> AN["python -m analysis.regenerate<br/>(CPU only)"]
     AN --> RES["results/*.csv, summary.json"]
     AN --> FIG["docs/figures/*.png, *.gif"]
