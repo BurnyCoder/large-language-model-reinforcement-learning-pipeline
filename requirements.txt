@@ -6,7 +6,7 @@ peft>=0.13.0
 torch>=2.2.0
 tensorboard
 liger-kernel
-math_verify 
+math_verify
 
 # Logging and visualization
 rich>=13.0.0
@@ -16,3 +16,7 @@ psutil>=5.9.0
 wandb
 neptune
 python-dotenv
+
+# CPU-only log analysis, figures and README tables (python -m analysis.regenerate)
+matplotlib>=3.8
+pytest>=8.0
